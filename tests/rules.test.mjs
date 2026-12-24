@@ -181,6 +181,24 @@ for (const base of ["", "trips/t1/"]) {
     });
   });
 
+  describe(`${label}: removed people`, () => {
+    const remove = id => updateDoc(R(as("own"), `members/${id}`), { active: false });
+    test("after the owner removes Bob, he can't read, write or restore himself", async () => {
+      await seed(base);
+      await assertSucceeds(remove("mB"));
+      const db = as("bob");
+      await assertFails(getDocs(C(db, "expenses")));
+      await assertFails(getDoc(R(db, "paymentInfo/mA")));
+      await assertFails(setDoc(R(db, "expenses/x1"), expense({ payerId: "mB", addedBy: "mB" })));
+      await assertFails(updateDoc(R(db, "members/mB"), { active: true }));
+    });
+    test("a removed invitee can't read the people list", async () => {
+      await seed(base);
+      await assertSucceeds(remove("mC"));
+      await assertFails(getDocs(C(as("cara"), "members")));
+    });
+  });
+
   describe(`${label}: expenses`, () => {
     test("a member adds an expense as themself, not as someone else; outsiders not at all", async () => {
       await seed(base);
