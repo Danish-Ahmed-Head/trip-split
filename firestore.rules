@@ -54,14 +54,18 @@ service cloud.firestore {
     function isOwner(t) { return exists(D(t)) && get(D(t)).data.get('ownerUid', null) == request.auth.uid; }
     function isOpen(t) { return !exists(D(t)) || get(D(t)).data.get('closed', false) != true; }
 
+    // a removed person (active: false) loses all access; old documents without the field count as active
+    function isActive(b, id) { return exists(memberDoc(b, id)) && get(memberDoc(b, id)).data.get('active', true) != false; }
+
     // the caller acts as member `id`: their link points there AND the member carries their uid
     function actsAs(b, id) {
       return safeId(id)
         && exists(linkDoc(b)) && get(linkDoc(b)).data.memberId == id
-        && exists(memberDoc(b, id)) && get(memberDoc(b, id)).data.get('authUid', null) == request.auth.uid;
+        && isActive(b, id) && get(memberDoc(b, id)).data.get('authUid', null) == request.auth.uid;
     }
     function isLinked(b) { return exists(linkDoc(b)) && actsAs(b, get(linkDoc(b)).data.memberId); }
-    function canRead(b, t) { return signedIn() && (isOwner(t) || isLinked(b) || exists(myInvite(b))); }
+    function isInvited(b) { return exists(myInvite(b)) && isActive(b, get(myInvite(b)).data.memberId); }
+    function canRead(b, t) { return signedIn() && (isOwner(t) || isLinked(b) || isInvited(b)); }
 
     // ---------------- members ----------------
 
